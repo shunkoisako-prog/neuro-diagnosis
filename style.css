@@ -100,3 +100,24 @@ footer{max-width:1180px;margin:10px auto 30px;padding:0 12px;font-size:12px;colo
   #tabs button[data-tab="res"]{display:none}
   .mini{display:none}
 }
+/* テンプレート準拠の入力 */
+.subh3{font-size:12.5px;font-weight:bold;color:var(--in-fg);background:#fff;border-left:4px solid var(--accent);border-radius:4px;padding:3px 8px;margin:10px 0 2px}
+.subh3:first-of-type{margin-top:2px}
+.rrow,.trow{display:flex;align-items:center;gap:6px;padding:6px;min-height:48px;border-top:1px dashed var(--line);flex-wrap:wrap}
+.subh3+.chk,.subh3+.lrow,.subh3+.rrow,.subh3+.trow{border-top:none}
+.rrow.on{background:#F1ECFB}
+.rr{display:flex;gap:10px;flex:0 0 auto}
+.rs{display:flex;align-items:center;gap:3px}
+.rs em{font-style:normal;font-size:12px;color:var(--set-fg);width:14px;text-align:center}
+.rs button{font-family:var(--font);width:38px;height:38px;border:2px solid var(--in-border);border-radius:7px;background:#fff;color:var(--in-fg);font-weight:bold;font-size:16px;cursor:pointer}
+.rs button.on[data-v="lo"]{background:#7FA7C9;border-color:#7FA7C9;color:#fff}
+.rs button.on[data-v="hi"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.trow .txt{flex:0 0 44px}
+.seg.sm{flex:1;margin:0}
+.seg.sm label{flex:1 1 0;min-width:0}
+.seg.sm span{padding:7px 2px;font-size:13px}
+.result.hints{background:#fff;border-color:var(--line)}
+.result.hints h2{color:var(--in-fg)}
+.result.hints ul{margin:4px 0 0;padding-left:18px;font-size:13px;color:#444}
+.result.hints li{margin:2px 0}
+.chk+.lrow,.lrow+.chk{border-top:1px dashed var(--line)}
