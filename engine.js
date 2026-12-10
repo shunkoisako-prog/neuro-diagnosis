@@ -291,7 +291,7 @@ const EXAM = [
     ]],
   ]],
 ];
-const TONE = [['', '正常'], ['lo', '減弱'], ['sp', '痙縮'], ['rg', '固縮']];
+const TONE = [['', '正常'], ['lo', '減弱'], ['sp', '痙縮'], ['rg', '固縮'], ['pt', 'パラトニア']];
 const MMTG = ['5', '4', '3', '2', '1', '0'];
 const RFG = ['-', '±', '+', '++', '+++', '++++'];
 /* シート構成：問診のあと 5シート＋結果 */
@@ -513,6 +513,7 @@ function derive(S0) {
   if (tones.some(t => g(t) === 'sp')) F.spastic = true;
   if (tones.some(t => g(t) === 'rg')) F.rigid = true;
   if (tones.some(t => g(t) === 'lo')) F.hypotonia = true;
+  if (tones.some(t => g(t) === 'pt')) { F.paratonia = true; hint('パラトニア（Gegenhalten）→ 両側前頭葉・びまん性大脳障害（認知症・脳小血管病・代謝性脳症）'); }
   if ((g('tone_neck') === 'rg' || g('tone_trunk') === 'rg') && g('tone_ue') !== 'rg' && g('tone_le') !== 'rg') { X.axial = true; hint('体軸性固縮（頸部・体幹＞四肢）→ PSP を示唆'); }
 
   /* 筋力 */
@@ -702,6 +703,7 @@ function localize(S, X) {
     if (h('gerst')) { add(3, 'ゲルストマン症候群の要素 → 優位半球の角回'); votes.push('L'); r.sub.push('頭頂葉'); }
     if (h('constr')) { add(2, '構成障害（図形模写・時計描画）→ 頭頂葉（劣位半球に多い）'); r.sub.push('頭頂葉'); }
     if (h('apraxia')) { add(2, '失行 → 優位半球頭頂葉・前頭葉'); r.sub.push('頭頂葉'); }
+    if (h('paratonia')) { add(1, 'パラトニア → 前頭葉'); r.sub.push('前頭葉'); }
     if (h('frontal')) { add(2, '前頭葉徴候（把握反射・FAB低下・語想起低下）'); r.sub.push('前頭葉'); if (X.graspSide) votes.push(opp(X.graspSide)); }
     if (h('hom_quad_up')) { add(1, '同名上1/4盲 → 対側側頭葉（Meyerループ）'); votes.push(opp(v('hom_quad_up'))); }
     if (h('hom_quad_low')) { add(1, '同名下1/4盲 → 対側頭頂葉'); votes.push(opp(v('hom_quad_low'))); }
@@ -1069,6 +1071,7 @@ function localize(S, X) {
     if (h('asterixis')) add(3, '羽ばたき振戦 → 代謝性脳症');
     if (h('myoclonus') && r.score > 0) add(1, 'ミオクローヌス');
     if (h('dementia')) add(2, '全般的な認知機能低下');
+    if (h('paratonia')) add(1, 'パラトニア（両側前頭葉・びまん性）');
     if (h('g_mag')) add(2, 'magnetic gait → 正常圧水頭症・両側前頭葉／白質病変');
     if (r.score > 0 && focal && !h('meningeal')) add(-1, '局在徴候あり（局所病変＋二次的な意識障害も）');
     r.side = r.score > 0 ? 'B' : null;

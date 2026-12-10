@@ -148,3 +148,6 @@ footer{max-width:1180px;margin:10px auto 30px;padding:0 12px;font-size:12px;colo
 .gs select.lo{background:#7FA7C9;border-color:#7FA7C9;color:#fff}
 @media(min-width:900px){#tabs button[data-tab="res"]{display:none}}
 @media(max-width:899px){#tabs button{flex:1 1 auto;min-width:0;padding:9px 4px;font-size:12.5px;white-space:nowrap;letter-spacing:-.02em}}
+.seg.sm{gap:4px}
+.seg.sm span{padding:7px 0;font-size:12.5px;letter-spacing:-.03em;white-space:nowrap}
+.seg.sm label:last-child{flex:1.6 1 0}

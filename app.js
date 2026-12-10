@@ -79,7 +79,7 @@ function textOut(R) {
   const c = CTX.filter(([id]) => S['c_' + id]).map(x => x[1]);
   if (c.length) hx.push('背景：' + c.join('、'));
   L.push('【問診】' + (hx.join('／') || 'なし'));
-  const tl = { lo: '減弱', sp: '痙縮', rg: '固縮' };
+  const tl = { lo: '減弱', sp: '痙縮', rg: '固縮', pt: 'パラトニア' };
   SHEETS.forEach(([, name, secs]) => {
     const f = [];
     secs.forEach(k => GROUPS[k][2].forEach(([, items]) => items.forEach(([kd, id, l, n]) => {
