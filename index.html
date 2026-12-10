@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>神経局在診断アシスト</title>
+<meta name="theme-color" content="#ECE6F7">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="局在診断">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>神経局在診断アシスト</h1>
+  <nav id="tabs">
+    <button data-tab="hx" class="active">問診</button>
+    <button data-tab="ex">診察所見</button>
+    <button data-tab="res">結果</button>
+  </nav>
+</header>
+<main>
+  <div class="inputs">
+    <div id="mini" class="mini"></div>
+    <section id="p-hx" class="panel active"></section>
+    <section id="p-ex" class="panel"></section>
+  </div>
+  <section id="p-res" class="panel"></section>
+</main>
+<footer>
+  <p>本ツールは臨床判断の補助であり、最終判断は医師が行ってください。病巣・鑑別の提示は網羅的ではありません。</p>
+  <p>患者個人情報は入力・保存されません（入力内容は端末外に送信されません）。</p>
+</footer>
+<div id="toast" class="toast"></div>
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
