@@ -21,29 +21,41 @@ const TEMPO = [
   ['tra', '一過性・発作性', ''],
 ];
 const AGE = [['y', '45歳未満'], ['m', '45〜64歳'], ['o', '65歳以上']];
-const CTX = [
-  ['fever', '発熱'],
-  ['headache', '頭痛'],
-  ['pain', '頸部痛・背部痛・根性痛'],
-  ['seizure', 'けいれん発作'],
-  ['vertigo', '回転性めまい'],
-  ['eyepain', '眼痛・眼球運動時痛'],
-  ['fatig', '易疲労性・日内変動'],
-  ['myalgia', '筋痛'],
-  ['trauma', '頭部・脊椎の外傷'],
-  ['vasc', '血管危険因子', '高血圧・糖尿病・脂質異常・喫煙'],
-  ['af', '心房細動・心疾患'],
-  ['anticoag', '抗凝固薬・抗血小板薬'],
-  ['dm', '糖尿病'],
-  ['cancer', '悪性腫瘍の既往・治療中'],
-  ['wtloss', '体重減少'],
-  ['immuno', '免疫抑制状態・HIV'],
-  ['prinf', '先行感染', '1〜4週前の上気道炎・下痢'],
-  ['alcohol', 'アルコール多飲・低栄養', '胃切除後を含む'],
-  ['drug', '薬剤・毒物曝露', '抗精神病薬・化学療法・スタチン等'],
-  ['preg', '妊娠・産褥'],
-  ['family', '神経疾患の家族歴'],
+const CTXG = [
+  ['随伴症状', [
+    ['fever', '発熱'],
+    ['headache', '頭痛'],
+    ['pain', '頸部痛・背部痛・根性痛'],
+    ['seizure', 'けいれん発作'],
+    ['vertigo', '回転性めまい'],
+    ['eyepain', '眼痛・眼球運動時痛'],
+    ['fatig', '易疲労性・日内変動'],
+    ['myalgia', '筋痛'],
+    ['wtloss', '体重減少'],
+  ]],
+  ['併存症・既往歴', [
+    ['vasc', '高血圧・脂質異常症'],
+    ['dm', '糖尿病'],
+    ['af', '心房細動・心疾患'],
+    ['cancer', '悪性腫瘍', '既往・治療中'],
+    ['immuno', '免疫抑制状態・HIV'],
+    ['prinf', '先行感染', '1〜4週前の上気道炎・下痢'],
+    ['trauma', '頭部・脊椎の外傷'],
+    ['preg', '妊娠・産褥'],
+    ['anticoag', '抗凝固薬・抗血小板薬'],
+    ['drug', 'その他の薬剤', '抗精神病薬・制吐薬・化学療法・スタチン等'],
+  ]],
+  ['家族歴', [
+    ['family', '神経疾患の家族歴'],
+  ]],
+  ['生活歴', [
+    ['smoke', '喫煙'],
+    ['alcohol', 'アルコール多飲'],
+    ['malnut', '低栄養・偏食・胃切除後'],
+    ['toxin', '有機溶剤・重金属・亜酸化窒素などへの曝露'],
+  ]],
 ];
+const CTX = CTXG.flatMap(g => g[1]);
 
 /* ---------------- MMT ----------------
  * [id, 筋名, 髄節, 支配神経, 部位(neck/ue/le), 近位筋=1]
@@ -199,7 +211,7 @@ const EXAM = [
       ['l', 'grip', '握力低下'],
       ['c', 'tug', 'TUG 延長'],
     ]],
-    ['MMT：頸部・上肢（0〜5）', MUS.filter(m => m[4] !== 'le').map(m => ['m', m[0], m[1], m[2]])],
+    ['MMT：頸部・上肢（0〜5）', MUS.filter(m => m[4] !== 'le').map(m => [['m_nflex', 'm_next'].includes(m[0]) ? 'm1' : 'm', m[0], m[1], m[2]])],
     ['MMT：下肢（0〜5）', MUS.filter(m => m[4] === 'le').map(m => ['m', m[0], m[1], m[2]])],
     ['MMT メモ', [['l', 'atrophy', '筋萎縮']]],
   ]],
@@ -312,8 +324,8 @@ EXAM.forEach(([, sec, blocks]) => blocks.forEach(([sub, items]) => items.forEach
 CTX.forEach(([id, l]) => { LABEL['c_' + id] = l; });
 
 const D = {
-  inf: { n: '脳梗塞', t: ['sud'], c: { vasc: 2, af: 2 }, a: { m: 1, o: 1 }, red: 1 },
-  lac: { n: 'ラクナ梗塞・BAD（分枝粥腫型）', t: ['sud', 'acu'], c: { vasc: 2, dm: 1 }, a: { m: 1, o: 1 }, red: 1, note: 'BADは数日かけて進行しうる' },
+  inf: { n: '脳梗塞', t: ['sud'], c: { vasc: 2, af: 2, smoke: 1, dm: 1 }, a: { m: 1, o: 1 }, red: 1 },
+  lac: { n: 'ラクナ梗塞・BAD（分枝粥腫型）', t: ['sud', 'acu'], c: { vasc: 2, dm: 1, smoke: 1 }, a: { m: 1, o: 1 }, red: 1, note: 'BADは数日かけて進行しうる' },
   cemb: { n: '心原性脳塞栓症', t: ['sud'], c: { af: 4 }, a: { o: 1 }, red: 1 },
   ich: { n: '脳出血', t: ['sud', 'acu'], c: { vasc: 2, anticoag: 2, headache: 1 }, a: { m: 1, o: 1 }, red: 1 },
   sah: { n: 'くも膜下出血', t: ['sud'], c: { headache: 4 }, red: 1 },
@@ -323,7 +335,7 @@ const D = {
   pres: { n: 'PRES（可逆性後頭葉白質脳症）', t: ['acu'], c: { seizure: 2, preg: 2, headache: 1, drug: 1, immuno: 1 } },
   sdh: { n: '硬膜下血腫', t: ['sub', 'chr', 'acu'], c: { trauma: 3, anticoag: 2, alcohol: 1 }, a: { o: 2 }, red: 1 },
   glioma: { n: '原発性脳腫瘍（神経膠腫など）', t: ['sub', 'chr'], c: { seizure: 1, headache: 1 } },
-  meta: { n: '転移性腫瘍', t: ['sub', 'chr'], c: { cancer: 4, wtloss: 1 }, a: { o: 1 } },
+  meta: { n: '転移性腫瘍', t: ['sub', 'chr'], c: { cancer: 4, wtloss: 1, smoke: 1 }, a: { o: 1 } },
   pcnsl: { n: '中枢神経原発悪性リンパ腫', t: ['sub'], c: { immuno: 2 }, a: { o: 1 } },
   abscess: { n: '脳膿瘍', t: ['sub', 'acu'], c: { fever: 2, immuno: 2, headache: 1 }, red: 1 },
   hsv: { n: '単純ヘルペス脳炎', t: ['acu'], c: { fever: 3, seizure: 2, headache: 1 }, red: 1 },
@@ -339,16 +351,16 @@ const D = {
   tbmen: { n: '結核性・真菌性髄膜炎', t: ['sub'], c: { immuno: 3, fever: 2, headache: 1 }, red: 1 },
   carmen: { n: '癌性髄膜炎', t: ['sub'], c: { cancer: 4, headache: 1 } },
   metab: { n: '代謝性脳症（低血糖・電解質・肝・腎・敗血症）', t: ['acu', 'sub'], c: { dm: 2, alcohol: 1, fever: 1, drug: 1 }, red: 1, note: '血糖をまず確認' },
-  wern: { n: 'ウェルニッケ脳症', t: ['acu', 'sub'], c: { alcohol: 4 }, red: 1, note: '疑えばビタミンB1を先行投与' },
+  wern: { n: 'ウェルニッケ脳症', t: ['acu', 'sub'], c: { alcohol: 4, malnut: 3 }, red: 1, note: '疑えばビタミンB1を先行投与' },
   ncse: { n: '非けいれん性てんかん重積・発作後麻痺', t: ['acu', 'tra'], c: { seizure: 4 } },
-  tox: { n: '薬剤性・中毒性', t: ['acu', 'sub'], c: { drug: 4, alcohol: 1 } },
+  tox: { n: '薬剤性・中毒性', t: ['acu', 'sub'], c: { drug: 4, toxin: 4, alcohol: 1 } },
   pd: { n: 'パーキンソン病', t: ['chr'], a: { m: 1, o: 1 } },
   apd: { n: '非定型パーキンソニズム（MSA・PSP・CBS・DLB）', t: ['chr'], a: { o: 1 } },
   dip: { n: '薬剤性パーキンソニズム', t: ['sub', 'chr'], c: { drug: 4 } },
   hd: { n: 'ハンチントン病など遺伝性舞踏病', t: ['chr'], c: { family: 4 } },
   nkh: { n: '非ケトン性高血糖による舞踏・バリズム', t: ['acu', 'sub'], c: { dm: 4 }, a: { o: 1 } },
   wilson: { n: 'ウィルソン病', t: ['chr', 'sub'], a: { y: 3 } },
-  ods: { n: '浸透圧性脱髄症候群', t: ['acu', 'sub'], c: { alcohol: 2 }, note: '低Na血症の急速補正後' },
+  ods: { n: '浸透圧性脱髄症候群', t: ['acu', 'sub'], c: { alcohol: 2, malnut: 1 }, note: '低Na血症の急速補正後' },
   listeria: { n: 'リステリア菱脳炎', t: ['acu', 'sub'], c: { fever: 2, immuno: 2 }, red: 1 },
   bbe: { n: 'Fisher症候群・Bickerstaff脳幹脳炎', t: ['acu'], c: { prinf: 4 } },
   aneur: { n: '脳動脈瘤（IC-PCなど）による圧迫', t: ['sud', 'acu'], c: { headache: 2 }, red: 1 },
@@ -358,7 +370,7 @@ const D = {
   bell: { n: 'Bell麻痺・Ramsay Hunt症候群', t: ['acu'] },
   cpa: { n: '小脳橋角部腫瘍（聴神経鞘腫など）', t: ['chr'] },
   icp: { n: '頭蓋内圧亢進（特発性・腫瘍・静脈洞血栓）', t: ['sub', 'chr'], c: { headache: 2 } },
-  pcd: { n: '傍腫瘍性小脳変性症', t: ['sub'], c: { cancer: 3, wtloss: 1 } },
+  pcd: { n: '傍腫瘍性小脳変性症', t: ['sub'], c: { cancer: 3, wtloss: 1, smoke: 1 } },
   scd: { n: '脊髄小脳変性症（SCA・MSA-C）', t: ['chr'], c: { family: 3 } },
   alccb: { n: 'アルコール性小脳変性症', t: ['sub', 'chr'], c: { alcohol: 4 } },
   ccomp: { n: '転移性脊椎腫瘍による脊髄圧迫', t: ['sub', 'acu'], c: { cancer: 4, pain: 2 }, a: { o: 1 }, red: 1 },
@@ -369,7 +381,7 @@ const D = {
   cspond: { n: '頸椎症性脊髄症・後縦靱帯骨化症', t: ['chr'], c: { pain: 1 }, a: { m: 1, o: 2 } },
   ctumor: { n: '脊髄腫瘍（髄膜腫・神経鞘腫・髄内腫瘍）', t: ['chr', 'sub'] },
   syrinx: { n: '脊髄空洞症', t: ['chr'], a: { y: 1 } },
-  scdb12: { n: '亜急性連合性脊髄変性症（B12・銅欠乏）', t: ['sub', 'chr'], c: { alcohol: 3, drug: 1 }, note: '胃切除後・亜酸化窒素' },
+  scdb12: { n: '亜急性連合性脊髄変性症（B12・銅欠乏）', t: ['sub', 'chr'], c: { malnut: 4, alcohol: 2, toxin: 3, drug: 1 }, note: '胃切除後・亜酸化窒素・メトホルミン' },
   davf: { n: '脊髄硬膜動静脈瘻', t: ['sub', 'chr'], a: { m: 1, o: 1 } },
   ctrauma: { n: '外傷性脊髄損傷（中心性頸髄損傷など）', t: ['sud'], c: { trauma: 5 }, red: 1 },
   ham: { n: 'HTLV-1関連脊髄症（HAM）', t: ['chr'] },
@@ -384,15 +396,15 @@ const D = {
   gbs: { n: 'ギラン・バレー症候群', t: ['acu'], c: { prinf: 4 }, red: 1, note: '呼吸筋麻痺・自律神経障害に注意' },
   cidp: { n: 'CIDP', t: ['chr', 'sub', 'rel'] },
   dpn: { n: '糖尿病性多発ニューロパチー', t: ['chr'], c: { dm: 4 }, a: { o: 1 } },
-  alcpn: { n: 'アルコール性・栄養障害性ニューロパチー（B1・B12欠乏）', t: ['sub', 'chr'], c: { alcohol: 4 } },
-  drugpn: { n: '薬剤性ニューロパチー（化学療法など）', t: ['sub', 'chr'], c: { drug: 4, cancer: 1 } },
+  alcpn: { n: 'アルコール性・栄養障害性ニューロパチー（B1・B12欠乏）', t: ['sub', 'chr'], c: { alcohol: 4, malnut: 3 } },
+  drugpn: { n: '薬剤性・中毒性ニューロパチー（化学療法・有機溶剤・重金属など）', t: ['sub', 'chr'], c: { drug: 4, toxin: 4, cancer: 1 } },
   parapn: { n: '傍腫瘍性・パラプロテイン血症性ニューロパチー', t: ['sub', 'chr'], c: { cancer: 3, wtloss: 2 } },
   herpn: { n: '遺伝性ニューロパチー（CMT・ATTR）', t: ['chr'], c: { family: 4 } },
   vaspn: { n: '血管炎性ニューロパチー', t: ['sub', 'acu'], c: { pain: 2, wtloss: 2, fever: 2 }, red: 1 },
   entrap: { n: '圧迫・絞扼性ニューロパチー（橈骨・腓骨神経麻痺、手根管症候群）', t: ['acu', 'chr'], c: { alcohol: 1, trauma: 1 } },
   hnpp: { n: 'HNPP（遺伝性圧脆弱性ニューロパチー）', t: ['acu', 'rel'], c: { family: 3 } },
   mg: { n: '重症筋無力症', t: ['sub', 'chr', 'rel'], c: { fatig: 4 }, red: 1, note: '球症状・呼吸不全（クリーゼ）に注意' },
-  lems: { n: 'ランバート・イートン筋無力症候群', t: ['sub', 'chr'], c: { cancer: 3, fatig: 1 } },
+  lems: { n: 'ランバート・イートン筋無力症候群', t: ['sub', 'chr'], c: { cancer: 3, fatig: 1, smoke: 2 } },
   botul: { n: 'ボツリヌス症', t: ['acu'], red: 1 },
   im: { n: '炎症性筋疾患（PM・DM・IMNM）', t: ['sub'], c: { myalgia: 2, drug: 1, cancer: 1 } },
   drugmy: { n: '薬剤性・内分泌性ミオパチー（ステロイド・スタチン・甲状腺）', t: ['sub', 'chr'], c: { drug: 3 } },
@@ -429,6 +441,7 @@ function normalize(S0) {
   const S = {}, DOM = {}, GR = {};
   for (const [k, val] of Object.entries(S0)) {
     if (val === 'BR' || val === 'BL') { S[k] = 'B'; DOM[k] = val[1]; continue; }
+    if (k.startsWith('m_') && typeof val === 'string') { if (+val <= 4) S[k] = 'B'; GR[k] = val; continue; }
     if (k.startsWith('m_') && val && typeof val === 'object') {
       const w = ['R', 'L'].filter(x => val[x] !== undefined && +val[x] <= 4);
       if (w.length) S[k] = w.length === 2 ? 'B' : w[0];
@@ -643,7 +656,7 @@ function derive(S0) {
   const tally = (ids, fn) => { let r = 0, l = 0; ids.forEach(id => { const d = fn ? fn(id) : DOM[id]; if (d === 'R') r++; if (d === 'L') l++; }); return r === l ? null : r > l ? 'R' : 'L'; };
   // 筋力：MMT の段階の合計（5−段階）＋スクリーニングの左右差
   let wR = 0, wL = 0;
-  MUS.forEach(m => { const o = GR[m[0]]; if (!o) return; if (o.R !== undefined) wR += 5 - +o.R; if (o.L !== undefined) wL += 5 - +o.L; });
+  MUS.forEach(m => { const o = GR[m[0]]; if (!o || typeof o !== 'object') return; if (o.R !== undefined) wR += 5 - +o.R; if (o.L !== undefined) wL += 5 - +o.L; });
   ['barre', 'frolling', 'mingazzini', 'grip'].forEach(k => { const v0 = S0[k]; if (v0 === 'R' || v0 === 'BR') wR += 1; if (v0 === 'L' || v0 === 'BL') wL += 1; if (v0 === 'B') { wR += 1; wL += 1; } });
   const bilW = (W.ueR || W.leR) && (W.ueL || W.leL);
   if (bilW && wR !== wL) X.dom.motor = wR > wL ? 'R' : 'L';
@@ -1135,7 +1148,7 @@ function analyze(S) {
   return { levels, mf, mfDdx, hints: X.hints, F };
 }
 
-const API = { TEMPO, AGE, CTX, EXAM, SLEV, TONE, MUS, MMTG, RFG, SHEETS, D, LABEL, KIND, SIDE, derive, localize, rankDdx, analyze };
+const API = { TEMPO, AGE, CTX, CTXG, EXAM, SLEV, TONE, MUS, MMTG, RFG, SHEETS, D, LABEL, KIND, SIDE, derive, localize, rankDdx, analyze };
 if (typeof module !== 'undefined' && module.exports) module.exports = API;
 else root.NLX = API;
 })(typeof self !== 'undefined' ? self : this);

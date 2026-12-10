@@ -1,5 +1,5 @@
 'use strict';
-const { TEMPO, AGE, CTX, EXAM, TONE, MMTG, RFG, SHEETS, LABEL, SIDE, analyze } = NLX;
+const { TEMPO, AGE, CTX, CTXG, EXAM, TONE, MMTG, RFG, SHEETS, LABEL, SIDE, analyze } = NLX;
 const S = {};
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const SIDE2 = { R: '右', L: '左', B: '両', BR: '両（右＞左）', BL: '両（左＞右）' };
@@ -15,15 +15,16 @@ const lat = (id, label, note) =>
   <div class="ldom">左右差：${[['B', 'なし'], ['BR', '右＞左'], ['BL', '左＞右']].map(([v, l]) => `<button type="button" data-d="${v}">${l}</button>`).join('')}</div></div>`;
 const gsel = (id, sd, opts) => `<label class="gs"><em>${sd === 'R' ? '右' : '左'}</em><select data-id="${id}" data-s="${sd}"><option value="">－</option>${opts.map(o => `<option value="${o}">${o}</option>`).join('')}</select></label>`;
 const grade = (id, label, note, opts) => `<div class="grow" data-id="${id}">${txt(label, note)}<span class="gg">${gsel(id, 'R', opts)}${gsel(id, 'L', opts)}</span></div>`;
+const grade1 = (id, label, note, opts) => `<div class="grow" data-id="${id}">${txt(label, note)}<span class="gg"><label class="gs"><em>左右なし</em><select data-id="${id}" data-s=""><option value="">－</option>${opts.map(o => `<option value="${o}">${o}</option>`).join('')}</select></label></span></div>`;
 const tone = (id, label) => `<div class="trow">${txt(label)}${seg(id, TONE, 'sm')}</div>`;
-const item = ([k, id, l, n]) => k === 'c' ? chk(id, l, n) : k === 'l' ? lat(id, l, n) : k === 'm' ? grade(id, l, n, MMTG)
+const item = ([k, id, l, n]) => k === 'c' ? chk(id, l, n) : k === 'l' ? lat(id, l, n) : k === 'm' ? grade(id, l, n, MMTG) : k === 'm1' ? grade1(id, l, n, MMTG)
   : k === 'r' ? grade(id, l, '', RFG) : k === 't' ? tone(id, l) : `<div class="qlabel">${l}</div>${seg(id, n)}`;
 
 function htmlHx() {
   return `<div class="band in">✎ 入力：問診</div>
   <div class="group"><h3>発症様式・経過</h3>${seg('tempo', TEMPO)}</div>
   <div class="group"><h3>年齢</h3>${seg('age', AGE)}</div>
-  <div class="group"><h3>随伴症状・背景</h3>${CTX.map(([id, l, n]) => chk('c_' + id, l, n)).join('')}</div>
+  ${CTXG.map(([t, items]) => `<div class="group"><h3>${t}</h3>${items.map(([id, l, n]) => chk('c_' + id, l, n)).join('')}</div>`).join('')}
   <div class="btns"><button class="btn" data-go="hi">高次脳機能へ ▶</button></div>`;
 }
 const GROUPS = Object.fromEntries(EXAM.map(e => [e[0], e]));
@@ -76,8 +77,7 @@ function textOut(R) {
   const hx = [];
   if (S.tempo) hx.push('発症：' + TEMPO.find(t => t[0] === S.tempo)[1]);
   if (S.age) hx.push('年齢：' + AGE.find(t => t[0] === S.age)[1]);
-  const c = CTX.filter(([id]) => S['c_' + id]).map(x => x[1]);
-  if (c.length) hx.push('背景：' + c.join('、'));
+  CTXG.forEach(([t, items]) => { const c = items.filter(([id]) => S['c_' + id]).map(x => x[1]); if (c.length) hx.push(`${t}：` + c.join('、')); });
   L.push('【問診】' + (hx.join('／') || 'なし'));
   const tl = { lo: '減弱', sp: '痙縮', rg: '固縮', pt: 'パラトニア' };
   SHEETS.forEach(([, name, secs]) => {
@@ -89,6 +89,7 @@ function textOut(R) {
       else if (kd === 'l') f.push(`${LABEL[id]}（${SIDE2[val]}）`);
       else if (kd === 't') f.push(`筋トーヌス${l}：${tl[val]}`);
       else if (kd === 's') f.push(`${l}：${n.find(o => o[0] === val)[1]}`);
+      else if (kd === 'm1') f.push(`MMT ${l} ${val}`);
       else f.push(`${kd === 'm' ? 'MMT ' : ''}${l}${kd === 'r' ? '反射' : ''} ${['R', 'L'].filter(x => val[x] !== undefined).map(x => (x === 'R' ? '右' : '左') + val[x]).join(' ')}`);
     })));
     if (f.length) L.push(`【${name}】` + f.join('、'));
@@ -155,9 +156,13 @@ document.addEventListener('change', e => {
   if (t.type === 'checkbox' && t.dataset.id) { if (t.checked) S[t.dataset.id] = true; else delete S[t.dataset.id]; }
   else if (t.type === 'radio') { if (t.value) S[t.name] = t.value; else delete S[t.name]; }
   else if (t.tagName === 'SELECT') {
-    const id = t.dataset.id, o = Object.assign({}, S[id] || {});
-    if (t.value === '') delete o[t.dataset.s]; else o[t.dataset.s] = t.value;
-    if (Object.keys(o).length) S[id] = o; else delete S[id];
+    const id = t.dataset.id;
+    if (!t.dataset.s) { if (t.value === '') delete S[id]; else S[id] = t.value; }
+    else {
+      const o = Object.assign({}, S[id] || {});
+      if (t.value === '') delete o[t.dataset.s]; else o[t.dataset.s] = t.value;
+      if (Object.keys(o).length) S[id] = o; else delete S[id];
+    }
     const row = t.closest('.grow');
     const kind = id.startsWith('m_') ? 'm' : 'r';
     row.querySelectorAll('select').forEach(sl => {
