@@ -199,8 +199,8 @@ const EXAM = [
       ['l', 'grip', '握力低下'],
       ['c', 'tug', 'TUG 延長'],
     ]],
-    ['MMT：頸部・上肢（低下側を選択）', MUS.filter(m => m[4] !== 'le').map(m => ['l', m[0], m[1], m[2]])],
-    ['MMT：下肢（低下側を選択）', MUS.filter(m => m[4] === 'le').map(m => ['l', m[0], m[1], m[2]])],
+    ['MMT：頸部・上肢（0〜5）', MUS.filter(m => m[4] !== 'le').map(m => ['m', m[0], m[1], m[2]])],
+    ['MMT：下肢（0〜5）', MUS.filter(m => m[4] === 'le').map(m => ['m', m[0], m[1], m[2]])],
     ['MMT メモ', [['l', 'atrophy', '筋萎縮']]],
   ]],
   ['ref', '反射', [
@@ -210,7 +210,7 @@ const EXAM = [
       ['c', 'orbic', '眼輪筋反射の亢進'],
       ['c', 'jaw', '下顎反射の亢進'],
     ]],
-    ['上肢（腱反射：↓低下・消失／↑亢進）', [
+    ['上肢（腱反射）', [
       ['r', 'rf_bic', '上腕二頭筋'], ['r', 'rf_tri', '上腕三頭筋'], ['r', 'rf_br', '腕橈骨筋'],
       ['r', 'rf_trap', '僧帽筋'], ['r', 'rf_delt', '三角筋'], ['r', 'rf_pec', '大胸筋'],
     ]],
@@ -221,7 +221,7 @@ const EXAM = [
       ['r', 'rf_absm', '腹直筋反射'],
       ['l', 'abdcut', '腹皮反射の消失'],
     ]],
-    ['下肢（腱反射：↓低下・消失／↑亢進）', [
+    ['下肢（腱反射）', [
       ['r', 'rf_pat', '膝蓋腱'], ['r', 'rf_supra', '上膝蓋反射'], ['r', 'rf_ach', 'アキレス腱'], ['r', 'rf_add', '内転筋'],
     ]],
     ['下肢（病的反射：陽性側）', [
@@ -282,7 +282,7 @@ const EXAM = [
       ['l', 'sweat', '発汗障害'],
     ]],
   ]],
-  ['oth', 'その他', [
+  ['oth', 'その他（髄膜刺激徴候・神経根）', [
     ['', [
       ['c', 'meningeal', '髄膜刺激徴候', '項部硬直・Kernig・Brudzinski'],
       ['l', 'lasegue', 'Lasègue テスト 陽性'],
@@ -292,6 +292,16 @@ const EXAM = [
   ]],
 ];
 const TONE = [['', '正常'], ['lo', '減弱'], ['sp', '痙縮'], ['rg', '固縮']];
+const MMTG = ['5', '4', '3', '2', '1', '0'];
+const RFG = ['-', '±', '+', '++', '+++', '++++'];
+/* シート構成：問診のあと 5シート＋結果 */
+const SHEETS = [
+  ['hi', '高次脳', ['hi']],
+  ['cn', '脳神経', ['cn']],
+  ['mot', '運動', ['mot', 'ref', 'crd', 'gait']],
+  ['sen', '感覚', ['sen']],
+  ['aut', '自律神経', ['aut', 'oth']],
+];
 
 const LABEL = {}, KIND = {};
 EXAM.forEach(([, sec, blocks]) => blocks.forEach(([sub, items]) => items.forEach(([k, id, l]) => {
@@ -414,8 +424,40 @@ const SENS = ['hemi_sens_f', 'hemi_sens_nf', 'cross_sens', 'bs', 'cape', 'post_c
 const LONG = ['hemi', 'mono_ue', 'mono_le', 'para', 'tetra', 'hyperref', 'babinski', 'hoffmann', 'hemi_sens_f', 'hemi_sens_nf', 'bs', 'cross_sens'];
 
 /* ===== チェックリスト → 所見の要約 ===== */
-function derive(S) {
-  const F = {}, X = { hints: [], extra: {} };
+/* 入力の正規化：「両（右＞左）」などの左右差、MMT・腱反射の段階を内部表現に変換 */
+function normalize(S0) {
+  const S = {}, DOM = {}, GR = {};
+  for (const [k, val] of Object.entries(S0)) {
+    if (val === 'BR' || val === 'BL') { S[k] = 'B'; DOM[k] = val[1]; continue; }
+    if (k.startsWith('m_') && val && typeof val === 'object') {
+      const w = ['R', 'L'].filter(x => val[x] !== undefined && +val[x] <= 4);
+      if (w.length) S[k] = w.length === 2 ? 'B' : w[0];
+      if (w.length === 2 && val.R !== val.L) DOM[k] = +val.R < +val.L ? 'R' : 'L';
+      GR[k] = val;
+      continue;
+    }
+    if (k.startsWith('rf_') && val && typeof val === 'object') {
+      const i = x => (val[x] === undefined ? null : RFG.indexOf(val[x]));
+      const o = {};
+      ['R', 'L'].forEach(x => {
+        const a = i(x), b = i(x === 'R' ? 'L' : 'R');
+        if (a === null) return;
+        if (a >= 4 || (a === 3 && b !== null && b <= 2)) o[x] = 'hi';
+        else if (a <= 1) o[x] = 'lo';
+      });
+      if (Object.keys(o).length) S[k] = o;
+      if (i('R') !== null && i('L') !== null && i('R') !== i('L') && (i('R') >= 3 || i('L') >= 3)) DOM[k] = i('R') > i('L') ? 'R' : 'L';
+      GR[k] = val;
+      continue;
+    }
+    S[k] = val;
+  }
+  return { S, DOM, GR };
+}
+
+function derive(S0) {
+  const { S, DOM, GR } = normalize(S0);
+  const F = {}, X = { hints: [], extra: {}, dom: {} };
   const g = id => S[id] || null;
   const hint = t => X.hints.push(t);
   // そのまま使う項目
@@ -544,7 +586,7 @@ function derive(S) {
   const anyHi = ids => ids.some(id => Object.values(rf(id)).includes('hi'));
   const anyLo = ids => ids.some(id => Object.values(rf(id)).includes('lo'));
   const upHi = anyHi(RUP) || !!hof, loHi = anyHi(RLO) || !!g('clon_ank') || !!g('clon_knee') || !!bab;
-  if (upHi && loHi) {
+  if (upHi && loHi && !['R', 'L'].includes(F.hyperref) && !['R', 'L'].includes(F.babinski)) {
     if (g('jaw')) { X.refl = 'brain'; hint('下顎反射を含む全般的な腱反射亢進 → 橋より上位の両側性錐体路障害（両側大脳・脳幹）または ALS'); }
     else if (anyHi(['rf_trap', 'rf_delt', 'rf_pec'])) { X.refl = 'hc'; hint('肩甲・三角筋・大胸筋反射の亢進＋下顎反射正常 → C4 以上〜大後頭孔の頸髄レベル'); }
     else { X.refl = 'c'; hint('上下肢の反射亢進＋下顎反射正常 → 頸髄（または両側の上位病変）'); }
@@ -596,6 +638,26 @@ function derive(S) {
   if (g('sweat') && g('horner') && has(g('sweat'), g('horner'))) hint('ホルネル症候群＋同側の発汗低下 → 中枢性〜節前性（延髄外側・頸胸髄・肺尖部）');
   if (g('lasegue')) { F.rad_le = g('lasegue'); hint(`Lasègue 陽性（${SIDE[g('lasegue')]}）→ L5・S1 根の刺激`); }
   if (g('spurling') || g('jackson')) { F.rad_ue = merge(g('spurling'), g('jackson')); hint(`Spurling／Jackson 陽性（${SIDE[F.rad_ue]}）→ 頸部神経根症`); }
+  /* 左右差の集計 */
+  const tally = (ids, fn) => { let r = 0, l = 0; ids.forEach(id => { const d = fn ? fn(id) : DOM[id]; if (d === 'R') r++; if (d === 'L') l++; }); return r === l ? null : r > l ? 'R' : 'L'; };
+  // 筋力：MMT の段階の合計（5−段階）＋スクリーニングの左右差
+  let wR = 0, wL = 0;
+  MUS.forEach(m => { const o = GR[m[0]]; if (!o) return; if (o.R !== undefined) wR += 5 - +o.R; if (o.L !== undefined) wL += 5 - +o.L; });
+  ['barre', 'frolling', 'mingazzini', 'grip'].forEach(k => { const v0 = S0[k]; if (v0 === 'R' || v0 === 'BR') wR += 1; if (v0 === 'L' || v0 === 'BL') wL += 1; if (v0 === 'B') { wR += 1; wL += 1; } });
+  const bilW = (W.ueR || W.leR) && (W.ueL || W.leL);
+  if (bilW && wR !== wL) X.dom.motor = wR > wL ? 'R' : 'L';
+  const hiIds = ['rf_bic', 'rf_tri', 'rf_br', 'rf_trap', 'rf_delt', 'rf_pec', 'rf_pat', 'rf_supra', 'rf_ach', 'rf_add', 'rf_absm', 'hoffmann', 'tromner', 'wartenberg', 'babinski', 'chaddock', 'clon_ank', 'clon_knee'];
+  if (F.hyperref === 'B' || F.babinski === 'B' || F.hoffmann === 'B') X.dom.reflex = tally(hiIds);
+  X.dom.sens = F.sens_any === 'B' ? tally(['s_temp', 's_pain', 's_touch', 's_vib', 's_pos', 's_dys']) : null;
+  X.dom.park = tally(['trem_rest', 'tap_dec']);
+  X.dom.atax = F.limb_atax === 'B' ? tally(['fnf', 'heel', 'prosup', 'kneetap', 'tap_rhy', 'trem_kin']) : null;
+  const sd = x => (x === 'R' ? '右' : '左');
+  if (X.dom.motor) hint(`両側性の筋力低下だが${sd(X.dom.motor)}優位（${sd(X.dom.motor)}＞${sd(opp(X.dom.motor))}）→ 一側優位の両側病変（脳幹・頸髄の偏在病変）、非対称性の末梢病変（血管炎・MMN・CIDP）、ALS も考慮`);
+  if (X.dom.reflex) hint(`錐体路徴候は両側だが${sd(X.dom.reflex)}優位 → ${sd(X.dom.reflex)}側の錐体路障害がより強い（大脳・脳幹なら対側、脊髄なら同側の病変が優位）`);
+  if (X.dom.sens) hint(`両側性の感覚障害だが${sd(X.dom.sens)}優位`);
+  const parkB = F.rest_trem === 'B' || F.brady === 'B' || (F.rigid && !F.rest_trem && !F.brady);
+  if (X.dom.park || F.rest_trem === 'R' || F.rest_trem === 'L' || F.brady === 'R' || F.brady === 'L') { X.parkAsym = true; if (F.rest_trem || F.brady) hint('パーキンソニズムに左右差あり → パーキンソン病を支持（PSP・MSA・薬剤性・血管性は対称性が多い）'); }
+  else if (parkB && (F.brady || F.rest_trem)) { X.parkSym = true; hint('左右差に乏しいパーキンソニズム → 非定型パーキンソニズム・薬剤性・血管性も考慮'); }
   return { F, X };
 }
 
@@ -737,6 +799,8 @@ function localize(S, X) {
       if (h('constr') || h('dementia')) r.ex('dlb', 2, '認知・視空間障害');
       if (h('olf')) { r.ex('pd', 1, '嗅覚低下'); r.ex('dlb', 1, '嗅覚低下'); }
       if (h('rest_trem')) r.ex('pd', 1, '安静時振戦');
+      if (X.parkAsym) r.ex('pd', 2, '左右差あり');
+      if (X.parkSym) { r.ex('apd', 1, '左右差に乏しい'); r.ex('dip', 1, '左右差に乏しい'); r.ex('vpark', 1, '左右差に乏しい'); }
     }
     r.ddx = h('chorea') ? ['nkh', 'inf', 'ich', 'hd', 'tox', 'wilson', 'aie'] : ['pd', 'apd', 'dlb', 'dip', 'vpark', 'nph', 'wilson', 'tox'];
   });
@@ -905,6 +969,7 @@ function localize(S, X) {
     if (r.score > 0 && slev) add(-2, '感覚レベルは脊髄を示唆');
     r.side = r.score > 0 ? 'B' : null;
     if (X.patAch) r.ex('scdb12', 2, '膝蓋腱亢進＋アキレス腱低下');
+    if (X.dom.motor || X.dom.sens) { r.ex('vaspn', 2, '左右非対称'); r.ex('cidp', 1, '左右非対称'); r.ex('gbs', -1, '左右非対称'); }
     r.ddx = ['gbs', 'cidp', 'dpn', 'alcpn', 'drugpn', 'parapn', 'vaspn', 'herpn', 'scdb12'];
   });
 
@@ -1051,13 +1116,23 @@ function multifocal(levels) {
 function analyze(S) {
   const { F, X } = derive(S);
   const levels = localize(F, X).slice(0, 6);
-  levels.forEach(l => { l.dd = rankDdx(l.ddx || [], F, l.extra); l.conf = conf(l.score); });
+  levels.forEach(l => {
+    l.dd = rankDdx(l.ddx || [], F, l.extra); l.conf = conf(l.score);
+    if (l.side === 'B') {
+      const d = X.dom;
+      l.dom = l.group === 'sup' && l.key === 'bg' ? d.park : l.key === 'cb' ? d.atax
+        : ['sup', 'post'].includes(l.group) ? (d.reflex || d.motor) : (d.motor || d.sens || d.reflex);
+      // 大脳・脳幹は症状の優位側と対側の病巣が優位（小脳・脊髄・末梢は同側）
+      if (l.dom && (l.group === 'sup' || (l.group === 'post' && l.key !== 'cb'))) l.dom = opp(l.dom);
+      l.dom = l.dom || null;
+    }
+  });
   const mf = multifocal(levels);
   const mfDdx = mf ? rankDdx(['ms', 'nmo', 'adem', 'meta', 'cemb', 'vaspn', 'abscess', 'pcnsl', 'carmen', 'scdb12'], F) : null;
   return { levels, mf, mfDdx, hints: X.hints, F };
 }
 
-const API = { TEMPO, AGE, CTX, EXAM, SLEV, TONE, MUS, D, LABEL, KIND, SIDE, derive, localize, rankDdx, analyze };
+const API = { TEMPO, AGE, CTX, EXAM, SLEV, TONE, MUS, MMTG, RFG, SHEETS, D, LABEL, KIND, SIDE, derive, localize, rankDdx, analyze };
 if (typeof module !== 'undefined' && module.exports) module.exports = API;
 else root.NLX = API;
 })(typeof self !== 'undefined' ? self : this);
