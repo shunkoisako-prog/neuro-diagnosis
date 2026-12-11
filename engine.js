@@ -200,6 +200,7 @@ const EXAM = [
       ['l', 'chorea', 'ジスキネジア・舞踏運動・バリズム'],
       ['c', 'dystonia', 'ジストニア'],
       ['c', 'asterixis', '羽ばたき振戦'],
+      ['x', 'memo_inv', '不随意運動：自由記述'],
     ]],
     ['筋トーヌス', [
       ['t', 'tone_neck', '頸部'], ['t', 'tone_ue', '上肢'], ['t', 'tone_le', '下肢'], ['t', 'tone_trunk', '体幹'],
@@ -208,7 +209,7 @@ const EXAM = [
       ['l', 'barre', '上肢 Barré 徴候 陽性'],
       ['l', 'frolling', 'finger-rolling 陽性', '回転が遅い側'],
       ['l', 'mingazzini', '下肢 Mingazzini 徴候 陽性'],
-      ['l', 'grip', '握力低下'],
+      ['n', 'grip_kg', '握力', 'kg（左右差20%以上で低い側を低下と判定）', { unit: 'kg', lr: 1 }],
       ['c', 'tug', 'TUG 延長'],
     ]],
     ['MMT：頸部・上肢（0〜5）', MUS.filter(m => m[4] !== 'le').map(m => [['m_nflex', 'm_next'].includes(m[0]) ? 'm1' : 'm', m[0], m[1], m[2]])],
@@ -241,7 +242,7 @@ const EXAM = [
     ]],
   ]],
   ['gait', '姿勢・歩行', [
-    ['座位', [['c', 'sit_unst', '座位不安定']]],
+    ['座位', [['c', 'sit_unst', '座位不安定'], ['x', 'memo_sit', '座位：自由記述']]],
     ['立位', [
       ['c', 'stance', '閉脚立位 不可'],
       ['c', 'squat', '蹲踞 不可'],
@@ -249,6 +250,7 @@ const EXAM = [
       ['c', 'tandem', '継ぎ足歩行 不可'],
       ['c', 'romberg', 'Romberg 徴候 陽性'],
       ['c', 'mann', 'Mann 起立試験 陽性'],
+      ['x', 'memo_stand', '立位：自由記述'],
     ]],
     ['歩行', [
       ['c', 'g_small', 'small step'],
@@ -258,6 +260,7 @@ const EXAM = [
       ['c', 'g_wide', 'wide-based'],
       ['c', 'g_spastic', '痙性歩行'],
       ['c', 'g_atax', '失調性歩行'],
+      ['x', 'memo_gait', '歩行：自由記述'],
     ]],
   ]],
   ['crd', '協調運動', [
@@ -284,13 +287,15 @@ const EXAM = [
       ['c', 'd_derm', '皮膚分節（デルマトーム）型'],
       ['c', 'd_nerve', '単一末梢神経の支配域'],
     ]],
+    ['所見・メモ', [['x', 'memo_sen', '感覚：自由記述']]],
   ]],
   ['aut', '自律神経系', [
     ['', [
       ['c', 'constip', '便秘'],
       ['c', 'uri', '排尿障害', '頻尿・尿意切迫・排出障害'],
-      ['c', 'pvr', '残尿量の増加'],
-      ['c', 'orth', '起立性低血圧（シェロング試験陽性）', '立位3分以内に収縮期≥20 または 拡張期≥10 mmHg低下'],
+      ['n', 'pvr_ml', '残尿量', 'mL（100 mL以上を排出障害と判定）', { unit: 'mL' }],
+      ['c', 'orth', '起立性低血圧', '数値を入力しない場合はこちらで選択'],
+      ['sh', 'sh', 'シェロング試験', '臥位・立位の血圧・脈拍を入力すると自動判定'],
       ['l', 'sweat', '発汗障害'],
     ]],
   ]],
@@ -304,7 +309,12 @@ const EXAM = [
   ]],
 ];
 const TONE = [['', '正常'], ['lo', '減弱'], ['sp', '痙縮'], ['rg', '固縮'], ['pt', 'パラトニア']];
-const MMTG = ['5', '4', '3', '2', '1', '0'];
+const MMTG = ['5', '5-', '4+', '4', '4-', '3+', '3', '3-', '2+', '2', '2-', '1', '0'];
+/* MMT の段階を数値化（4+ = 4.3, 4- = 3.7）。5- 以下を「低下」と判定 */
+const mnum = v => { if (v === undefined || v === null || v === '') return null; const n = parseFloat(v); return v.endsWith('+') ? n + 0.3 : v.endsWith('-') ? n - 0.3 : n; };
+const MMT_WEAK = 4.8;
+const num = v => { const n = parseFloat(String(v ?? '').replace(/[^0-9.]/g, '')); return Number.isFinite(n) ? n : null; };
+const SH_T = [['sup', '臥位安静時'], ['0', '立位直後'], ['1', '立位1分後'], ['2', '立位2分後'], ['3', '立位3分後'], ['5', '立位5分後']];
 const RFG = ['-', '±', '+', '++', '+++', '++++'];
 /* シート構成：問診のあと 5シート＋結果 */
 const SHEETS = [
@@ -441,11 +451,11 @@ function normalize(S0) {
   const S = {}, DOM = {}, GR = {};
   for (const [k, val] of Object.entries(S0)) {
     if (val === 'BR' || val === 'BL') { S[k] = 'B'; DOM[k] = val[1]; continue; }
-    if (k.startsWith('m_') && typeof val === 'string') { if (+val <= 4) S[k] = 'B'; GR[k] = val; continue; }
+    if (k.startsWith('m_') && typeof val === 'string') { if (mnum(val) <= MMT_WEAK) S[k] = 'B'; GR[k] = val; continue; }
     if (k.startsWith('m_') && val && typeof val === 'object') {
-      const w = ['R', 'L'].filter(x => val[x] !== undefined && +val[x] <= 4);
+      const w = ['R', 'L'].filter(x => val[x] !== undefined && mnum(val[x]) <= MMT_WEAK);
       if (w.length) S[k] = w.length === 2 ? 'B' : w[0];
-      if (w.length === 2 && val.R !== val.L) DOM[k] = +val.R < +val.L ? 'R' : 'L';
+      if (w.length === 2 && mnum(val.R) !== mnum(val.L)) DOM[k] = mnum(val.R) < mnum(val.L) ? 'R' : 'L';
       GR[k] = val;
       continue;
     }
@@ -532,6 +542,13 @@ function derive(S0) {
   /* 筋力 */
   const W = { ueR: 0, ueL: 0, leR: 0, leL: 0 };
   const addW = (limb, s) => { if (!s) return; if (has(s, 'R')) W[limb + 'R'] = 1; if (has(s, 'L')) W[limb + 'L'] = 1; };
+  /* 握力：左右差 20% 以上で低い側を低下とする（性別の基準値 AWGS2019：男性<28kg・女性<18kg は別途判断） */
+  const gk = S0.grip_kg || {}, gR = num(gk.R), gL = num(gk.L);
+  if (gR !== null && gL !== null && Math.max(gR, gL) > 0) {
+    const lowS = gR < gL ? 'R' : gL < gR ? 'L' : null;
+    if (lowS && (Math.max(gR, gL) - Math.min(gR, gL)) / Math.max(gR, gL) >= 0.2) { S.grip = lowS; hint(`握力の左右差（右${gR}kg・左${gL}kg）→ ${SIDE[lowS]}の筋力低下`); }
+    if (Math.max(gR, gL) < 18) hint(`握力が両側とも低値（右${gR}kg・左${gL}kg）→ 全身性の筋力低下・サルコペニアも（AWGS2019：男性<28kg・女性<18kg）`);
+  }
   ['barre', 'frolling', 'grip'].forEach(k => addW('ue', g(k)));
   addW('le', g('mingazzini'));
   const weak = { R: [], L: [] };
@@ -647,8 +664,33 @@ function derive(S0) {
   if (body && !g('d_hemi') && !g('d_cape') && !g('d_glove') && !g('d_saddle') && !g('d_derm') && !g('d_nerve') && !g('slev') && !F.cross_sens && !F.bs) hint('感覚障害の「分布」を選ぶと局在の判定に反映されます');
 
   /* 自律神経・その他 */
+  const pvr = num(S0.pvr_ml);
+  if (pvr !== null && pvr >= 100) { S.pvr = true; hint(`残尿量 ${pvr} mL → 排出障害（神経因性膀胱：MSA・脊髄・馬尾・末梢神経）`); }
   if (g('uri') || g('pvr')) F.bladder = true;
-  if ((g('orth') && (g('uri') || g('pvr'))) || (g('orth') && g('constip'))) { X.dys_aut = true; hint('起立性低血圧＋排尿障害・便秘 → 自律神経不全（MSA・PD/DLB・純粋自律神経不全症・自律神経ニューロパチー）'); }
+  /* シェロング試験：立位3分以内に収縮期≥20 または 拡張期≥10 mmHg 低下で起立性低血圧（Freeman R, et al. Clin Auton Res 2011）
+     ΔHR/ΔSBP <0.5 bpm/mmHg は神経原性を示唆（Norcliffe-Kaufmann L, et al. Ann Neurol 2018） */
+  const sh = t => ({ s: num(S0['sh_' + t + '_s']), d: num(S0['sh_' + t + '_d']), h: num(S0['sh_' + t + '_h']) });
+  const base = sh('sup');
+  if (base.s !== null) {
+    const early = ['0', '1', '2', '3'].map(sh), late = sh('5');
+    const minS = Math.min(...early.map(x => x.s).filter(x => x !== null)), minD = Math.min(...early.map(x => x.d).filter(x => x !== null));
+    const maxH = Math.max(...[...early, late].map(x => x.h).filter(x => x !== null));
+    const dS = Number.isFinite(minS) ? base.s - minS : null, dD = base.d !== null && Number.isFinite(minD) ? base.d - minD : null;
+    const dH = base.h !== null && Number.isFinite(maxH) ? maxH - base.h : null;
+    const R = { dS, dD, dH };
+    if ((dS !== null && dS >= 20) || (dD !== null && dD >= 10)) {
+      R.pos = true; F.orth = true; S.orth = true;
+      const ratio = dS !== null && dS > 0 && dH !== null ? dH / dS : null;
+      R.ratio = ratio;
+      hint(`シェロング試験陽性（収縮期 −${dS ?? '?'} / 拡張期 −${dD ?? '?'} mmHg、脈拍 +${dH ?? '?'}/分）→ 起立性低血圧` + (ratio !== null ? (ratio < 0.5 ? `。ΔHR/ΔSBP ${ratio.toFixed(2)}（<0.5）→ 神経原性（MSA・PD・DLB・PAF・自律神経ニューロパチー）を示唆` : `。ΔHR/ΔSBP ${ratio.toFixed(2)}（≥0.5）→ 非神経原性（脱水・薬剤など）寄り`) : ''));
+    } else if (late.s !== null && (base.s - late.s >= 20 || (base.d !== null && late.d !== null && base.d - late.d >= 10))) {
+      R.delayed = true; hint('立位5分で初めて基準を満たす血圧低下 → 遅発性起立性低血圧（軽症・早期の自律神経障害の可能性）');
+    } else if (dH !== null && dH >= 30) {
+      R.pots = true; hint(`血圧低下なく脈拍 +${dH}/分 → 体位性頻脈（POTS の基準は立位10分以内の持続的な +30/分以上）`);
+    }
+    X.schellong = R;
+  }
+  if (((g('orth') || F.orth) && (g('uri') || g('pvr'))) || ((g('orth') || F.orth) && g('constip'))) { X.dys_aut = true; hint('起立性低血圧＋排尿障害・便秘 → 自律神経不全（MSA・PD/DLB・純粋自律神経不全症・自律神経ニューロパチー）'); }
   if (g('sweat') && g('horner') && has(g('sweat'), g('horner'))) hint('ホルネル症候群＋同側の発汗低下 → 中枢性〜節前性（延髄外側・頸胸髄・肺尖部）');
   if (g('lasegue')) { F.rad_le = g('lasegue'); hint(`Lasègue 陽性（${SIDE[g('lasegue')]}）→ L5・S1 根の刺激`); }
   if (g('spurling') || g('jackson')) { F.rad_ue = merge(g('spurling'), g('jackson')); hint(`Spurling／Jackson 陽性（${SIDE[F.rad_ue]}）→ 頸部神経根症`); }
@@ -656,8 +698,8 @@ function derive(S0) {
   const tally = (ids, fn) => { let r = 0, l = 0; ids.forEach(id => { const d = fn ? fn(id) : DOM[id]; if (d === 'R') r++; if (d === 'L') l++; }); return r === l ? null : r > l ? 'R' : 'L'; };
   // 筋力：MMT の段階の合計（5−段階）＋スクリーニングの左右差
   let wR = 0, wL = 0;
-  MUS.forEach(m => { const o = GR[m[0]]; if (!o || typeof o !== 'object') return; if (o.R !== undefined) wR += 5 - +o.R; if (o.L !== undefined) wL += 5 - +o.L; });
-  ['barre', 'frolling', 'mingazzini', 'grip'].forEach(k => { const v0 = S0[k]; if (v0 === 'R' || v0 === 'BR') wR += 1; if (v0 === 'L' || v0 === 'BL') wL += 1; if (v0 === 'B') { wR += 1; wL += 1; } });
+  MUS.forEach(m => { const o = GR[m[0]]; if (!o || typeof o !== 'object') return; if (o.R !== undefined) wR += 5 - mnum(o.R); if (o.L !== undefined) wL += 5 - mnum(o.L); });
+  ['barre', 'frolling', 'mingazzini', 'grip'].forEach(k => { const v0 = k === 'grip' ? S.grip : S0[k]; if (v0 === 'R' || v0 === 'BR') wR += 1; if (v0 === 'L' || v0 === 'BL') wL += 1; if (v0 === 'B') { wR += 1; wL += 1; } });
   const bilW = (W.ueR || W.leR) && (W.ueL || W.leL);
   if (bilW && wR !== wL) X.dom.motor = wR > wL ? 'R' : 'L';
   const hiIds = ['rf_bic', 'rf_tri', 'rf_br', 'rf_trap', 'rf_delt', 'rf_pec', 'rf_pat', 'rf_supra', 'rf_ach', 'rf_add', 'rf_absm', 'hoffmann', 'tromner', 'wartenberg', 'babinski', 'chaddock', 'clon_ank', 'clon_knee'];
@@ -1145,10 +1187,10 @@ function analyze(S) {
   });
   const mf = multifocal(levels);
   const mfDdx = mf ? rankDdx(['ms', 'nmo', 'adem', 'meta', 'cemb', 'vaspn', 'abscess', 'pcnsl', 'carmen', 'scdb12'], F) : null;
-  return { levels, mf, mfDdx, hints: X.hints, F };
+  return { levels, mf, mfDdx, hints: X.hints, F, schellong: X.schellong || null };
 }
 
-const API = { TEMPO, AGE, CTX, CTXG, EXAM, SLEV, TONE, MUS, MMTG, RFG, SHEETS, D, LABEL, KIND, SIDE, derive, localize, rankDdx, analyze };
+const API = { TEMPO, AGE, CTX, CTXG, EXAM, SLEV, TONE, MUS, MMTG, SH_T, mnum, MMT_WEAK, num, RFG, SHEETS, D, LABEL, KIND, SIDE, derive, localize, rankDdx, analyze };
 if (typeof module !== 'undefined' && module.exports) module.exports = API;
 else root.NLX = API;
 })(typeof self !== 'undefined' ? self : this);

@@ -1,5 +1,5 @@
 'use strict';
-const { TEMPO, AGE, CTX, CTXG, EXAM, TONE, MMTG, RFG, SHEETS, LABEL, SIDE, analyze } = NLX;
+const { TEMPO, AGE, CTX, CTXG, EXAM, TONE, MMTG, RFG, SHEETS, SH_T, LABEL, SIDE, analyze, mnum, MMT_WEAK } = NLX;
 const S = {};
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const SIDE2 = { R: '右', L: '左', B: '両', BR: '両（右＞左）', BL: '両（左＞右）' };
@@ -16,9 +16,16 @@ const lat = (id, label, note) =>
 const gsel = (id, sd, opts) => `<label class="gs"><em>${sd === 'R' ? '右' : '左'}</em><select data-id="${id}" data-s="${sd}"><option value="">－</option>${opts.map(o => `<option value="${o}">${o}</option>`).join('')}</select></label>`;
 const grade = (id, label, note, opts) => `<div class="grow" data-id="${id}">${txt(label, note)}<span class="gg">${gsel(id, 'R', opts)}${gsel(id, 'L', opts)}</span></div>`;
 const grade1 = (id, label, note, opts) => `<div class="grow" data-id="${id}">${txt(label, note)}<span class="gg"><label class="gs"><em>左右なし</em><select data-id="${id}" data-s=""><option value="">－</option>${opts.map(o => `<option value="${o}">${o}</option>`).join('')}</select></label></span></div>`;
+const numIn = (id, sd, unit) => `<label class="ni">${sd ? `<em>${sd === 'R' ? '右' : '左'}</em>` : ''}<input type="text" inputmode="decimal" data-num="${id}" data-s="${sd}" placeholder="－"><i>${unit}</i></label>`;
+const numRow = (id, label, note, o) => `<div class="nrow" data-id="${id}">${txt(label, note)}<span class="gg">${o.lr ? numIn(id, 'R', o.unit) + numIn(id, 'L', o.unit) : numIn(id, '', o.unit)}</span></div>`;
+const memo = (id, label) => `<div class="mrow"><textarea data-memo="${id}" rows="2" placeholder="${label}"></textarea></div>`;
+const shell = (id, label, note) => `<details class="shd"><summary>${txt(label, note)}<span class="shres" id="shres"></span></summary>
+  <table class="sht"><thead><tr><th></th><th>収縮期</th><th>拡張期</th><th>脈拍</th></tr></thead><tbody>${SH_T.map(([t, l]) =>
+    `<tr><th>${l}</th>${['s', 'd', 'h'].map(k => `<td><input type="text" inputmode="numeric" data-num="sh_${t}_${k}" data-s="" placeholder="－"></td>`).join('')}</tr>`).join('')}</tbody></table>
+  <p class="hint">判定：立位3分以内に収縮期≥20 または 拡張期≥10 mmHg 低下で陽性。陽性時は ΔHR/ΔSBP <0.5 で神経原性を示唆。</p></details>`;
 const tone = (id, label) => `<div class="trow">${txt(label)}${seg(id, TONE, 'sm')}</div>`;
-const item = ([k, id, l, n]) => k === 'c' ? chk(id, l, n) : k === 'l' ? lat(id, l, n) : k === 'm' ? grade(id, l, n, MMTG) : k === 'm1' ? grade1(id, l, n, MMTG)
-  : k === 'r' ? grade(id, l, '', RFG) : k === 't' ? tone(id, l) : `<div class="qlabel">${l}</div>${seg(id, n)}`;
+const item = ([k, id, l, n, o]) => k === 'c' ? chk(id, l, n) : k === 'l' ? lat(id, l, n) : k === 'm' ? grade(id, l, n, MMTG) : k === 'm1' ? grade1(id, l, n, MMTG)
+  : k === 'r' ? grade(id, l, '', RFG) : k === 't' ? tone(id, l) : k === 'n' ? numRow(id, l, n, o) : k === 'x' ? memo(id, l) : k === 'sh' ? shell(id, l, n) : `<div class="qlabel">${l}</div>${seg(id, n)}`;
 
 function htmlHx() {
   return `<div class="band in">✎ 入力：問診</div>
@@ -67,7 +74,7 @@ function htmlRes(R) {
   h += `<div class="band set">⚙ 使い方・注意</div><div class="notes">
     <ul><li>病巣は所見ごとの経験的な重み付けで並べています（確度は相対的な目安）。</li>
     <li>側は病巣の側です（症状の側ではありません）。「両側・右優位」は両側病変のうち右側の病巣がより強いことを示します。</li>
-    <li>MMT は 4 以下、腱反射は − ・± を低下、+++ 以上（または左右差のある ++）を亢進として扱います。</li>
+    <li>MMT は 5- 以下、腱反射は − ・± を低下、+++ 以上（または左右差のある ++）を亢進として扱います。</li>
     <li>鑑別疾患は病巣ごとの代表疾患を、発症様式（一致＋3／不一致−3）・年齢・背景で並べ替えています。⚠は見逃すと重大な疾患です。</li>
     <li>主な参考：Blumenfeld『Neuroanatomy through Clinical Cases』、Brazis『Localization in Clinical Neurology』、DeJong『The Neurologic Examination』。</li></ul></div>`;
   return h;
@@ -84,12 +91,15 @@ function textOut(R) {
     const f = [];
     secs.forEach(k => GROUPS[k][2].forEach(([, items]) => items.forEach(([kd, id, l, n]) => {
       const val = S[id];
-      if (!val) return;
+      if (!val && kd !== 'sh') return;
       if (kd === 'c') f.push(LABEL[id]);
       else if (kd === 'l') f.push(`${LABEL[id]}（${SIDE2[val]}）`);
       else if (kd === 't') f.push(`筋トーヌス${l}：${tl[val]}`);
       else if (kd === 's') f.push(`${l}：${n.find(o => o[0] === val)[1]}`);
       else if (kd === 'm1') f.push(`MMT ${l} ${val}`);
+      else if (kd === 'x') f.push(`［${l.replace('：自由記述', '')}メモ］${val.trim()}`);
+      else if (kd === 'n') f.push(`${l} ${typeof val === 'object' ? ['R', 'L'].filter(x => val[x]).map(x => (x === 'R' ? '右' : '左') + val[x]).join(' ') : val}${(GROUPS[k][2].flatMap(b => b[1]).find(it => it[1] === id)[4] || {}).unit || ''}`);
+      else if (kd === 'sh') { const v = SH_T.map(([t, tl]) => { const s = S['sh_' + t + '_s'], d = S['sh_' + t + '_d'], h = S['sh_' + t + '_h']; return s || d || h ? `${tl} ${s || '－'}/${d || '－'} HR${h || '－'}` : ''; }).filter(Boolean); if (v.length) f.push('シェロング試験：' + v.join('、')); }
       else f.push(`${kd === 'm' ? 'MMT ' : ''}${l}${kd === 'r' ? '反射' : ''} ${['R', 'L'].filter(x => val[x] !== undefined).map(x => (x === 'R' ? '右' : '左') + val[x]).join(' ')}`);
     })));
     if (f.length) L.push(`【${name}】` + f.join('、'));
@@ -127,6 +137,8 @@ function render() {
   });
   const hxN = CTX.filter(([id]) => S['c_' + id]).length + (S.tempo ? 1 : 0) + (S.age ? 1 : 0);
   tabs.find(b => b.dataset.tab === 'hx').classList.toggle('has', hxN > 0);
+  const sr = document.getElementById('shres');
+  if (sr) { const x = R.schellong; sr.textContent = !x ? '' : x.pos ? '陽性' : x.delayed ? '遅発性低下' : x.pots ? '頻脈のみ' : (x.dS !== null ? '陰性' : ''); sr.className = 'shres ' + (x && (x.pos || x.delayed || x.pots) ? 'pos' : 'neg'); }
   window.__R = R;
 }
 function show(k) {
@@ -151,8 +163,19 @@ function paintLat(row) {
   row.classList.toggle('bi', base === 'B');
 }
 
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.dataset.memo) { if (t.value.trim()) S[t.dataset.memo] = t.value; else delete S[t.dataset.memo]; render(); }
+  else if (t.dataset.num) {
+    const id = t.dataset.num, v = t.value.trim();
+    if (!t.dataset.s) { if (v) S[id] = v; else delete S[id]; }
+    else { const o = Object.assign({}, S[id] || {}); if (v) o[t.dataset.s] = v; else delete o[t.dataset.s]; if (Object.keys(o).length) S[id] = o; else delete S[id]; }
+    render();
+  }
+});
 document.addEventListener('change', e => {
   const t = e.target;
+  if (t.dataset.num || t.dataset.memo) return;
   if (t.type === 'checkbox' && t.dataset.id) { if (t.checked) S[t.dataset.id] = true; else delete S[t.dataset.id]; }
   else if (t.type === 'radio') { if (t.value) S[t.name] = t.value; else delete S[t.name]; }
   else if (t.tagName === 'SELECT') {
@@ -167,7 +190,7 @@ document.addEventListener('change', e => {
     const kind = id.startsWith('m_') ? 'm' : 'r';
     row.querySelectorAll('select').forEach(sl => {
       const v = sl.value;
-      sl.className = !v ? '' : kind === 'm' ? (+v <= 4 ? 'ab' : 'ok') : (['-', '±'].includes(v) ? 'lo' : ['+++', '++++'].includes(v) ? 'ab' : 'ok');
+      sl.className = !v ? '' : kind === 'm' ? (mnum(v) <= MMT_WEAK ? 'ab' : 'ok') : (['-', '±'].includes(v) ? 'lo' : ['+++', '++++'].includes(v) ? 'ab' : 'ok');
     });
     row.classList.toggle('on', !!S[id] && [...row.querySelectorAll('select')].some(sl => sl.className === 'ab' || sl.className === 'lo'));
   }
@@ -195,6 +218,7 @@ document.addEventListener('click', e => {
     Object.keys(S).forEach(k => delete S[k]);
     document.querySelectorAll('input').forEach(i => { i.checked = i.type === 'radio' && i.value === '' && !['tempo', 'age'].includes(i.name); });
     document.querySelectorAll('select').forEach(sl => { sl.value = ''; sl.className = ''; });
+    document.querySelectorAll('[data-num], textarea').forEach(x => { x.value = ''; });
     document.querySelectorAll('.lrow').forEach(paintLat);
     document.querySelectorAll('.grow').forEach(r => r.classList.remove('on'));
     render(); show('hx');
